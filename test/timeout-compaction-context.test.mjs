@@ -499,11 +499,33 @@ test('compaction summaryOnly requests do not append deferred MCP tool catalog to
     provider: 'antigravity-acp',
     model: 'gemini-4-neon',
     purpose: 'compaction',
+    agyIdentity: true,
     system: 'Condense conversation.',
     tools,
     messages: [{ role: 'user', content: [{ type: 'text', text: 'hello' }] }],
   })) {}
   await compactHost.dispose()
+
+  const stockCompactHost = makeHost()
+  for await (const _chunk of stockCompactHost.stream({
+    provider: 'antigravity-acp',
+    model: 'gemini-4-neon',
+    purpose: 'compaction',
+    agyIdentity: true,
+    tools,
+    messages: [
+      {
+        role: 'system',
+        content: [
+          { type: 'text', text: 'You are an AI agent powered by DeepSeek Harness.' },
+          { type: 'text', text: 'You are a coding agent powered by the gemini-4-neon model.' },
+          { type: 'text', text: 'Keep project instructions.' },
+        ],
+      },
+      { role: 'user', content: [{ type: 'text', text: 'hello' }] },
+    ],
+  })) {}
+  await stockCompactHost.dispose()
 
   const normalHost = makeHost()
   for await (const _chunk of normalHost.stream({
@@ -515,9 +537,12 @@ test('compaction summaryOnly requests do not append deferred MCP tool catalog to
   })) {}
   await normalHost.dispose()
 
-  assert.equal(seenSystemPrompts.length, 2)
+  assert.equal(seenSystemPrompts.length, 3)
   assert.equal(seenSystemPrompts[0], 'Condense conversation.')
   assert.doesNotMatch(seenSystemPrompts[0], /dsh-deferred|web_search/)
-  assert.match(seenSystemPrompts[1], /dsh-deferred/)
-  assert.match(seenSystemPrompts[1], /web_search/)
+  assert.match(seenSystemPrompts[1], /<identity>[\s\S]*You are Antigravity/)
+  assert.match(seenSystemPrompts[1], /Keep project instructions\./)
+  assert.doesNotMatch(seenSystemPrompts[1], /DeepSeek Harness|dsh-deferred|web_search/)
+  assert.match(seenSystemPrompts[2], /dsh-deferred/)
+  assert.match(seenSystemPrompts[2], /web_search/)
 })
